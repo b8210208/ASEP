@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ReCycleLink — Community Recycling & Eldercare</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header>
+    <h1>ReCycleLink</h1>
+    <p class="tag" data-i="slogan">Your Recycling, Their Purpose.</p>
+    <div class="lang-switch">
+      <button id="langEN">EN</button>
+      <button id="langZH">中</button>
+    </div>
+  </header>
+
+  <section id="auth">
+    <h2 data-i="loginTitle">Login / 角色登入</h2>
+    <div class="row">
+      <label>
+        <span data-i="role">Role / 身份：</span>
+        <select id="role">
+          <option value="resident" data-i="resident">Resident / 住戶</option>
+          <option value="retiree" data-i="retiree">Retiree / 長者收運者</option>
+        </select>
+      </label>
+      <label>
+        <span data-i="name">Name / 名稱：</span>
+        <input id="name" placeholder="e.g., Ms. Chen" />
+      </label>
+      <button id="loginBtn" data-i="enter">Enter / 進入</button>
+    </div>
+  </section>
+
+  <nav id="tabs" class="hidden">
+    <button data-tab="post" data-i="post">Post Pickup / 登記回收</button>
+    <button data-tab="nearby" class="active" data-i="nearby">Nearby Tasks / 附近任務</button>
+    <button data-tab="map" data-i="map">Map / 地圖</button>
+    <button data-tab="my" data-i="my">My Tasks / 我的任務</button>
+    <button data-tab="impact" data-i="impact">Impact / 積分影響</button>
+  </nav>
+
+  <main>
+    <section id="post" class="tab hidden">
+      <h2 data-i="postTitle">Post a Pickup / 登記回收</h2>
+      <div class="row">
+        <label data-i="type">Type / 類別
+          <select id="type">
+            <option>Paper</option>
+            <option>Plastic</option>
+            <option>Metal</option>
+            <option>Glass</option>
+            <option>E-waste</option>
+          </select>
+        </label>
+        <label data-i="weight">Weight (kg) / 重量
+          <input id="weight" type="number" min="0" step="0.1" />
+        </label>
+      </div>
+      <div class="row">
+        <label data-i="address">Address / 地址
+          <input id="address" placeholder="JJHS, Kaohsiung" />
+          <button type="button" id="voiceAddressBtn">🎤 Voice Input / 語音輸入</button>
+        </label>
+      </div>
+      <div class="row">
+        <label>Lat / 緯度<input id="lat" type="number" step="0.000001" /></label>
+        <label>Lng / 經度<input id="lng" type="number" step="0.000001" /></label>
+        <button id="geoBtn" type="button" data-i="geoloc">Use my GPS / 用我的定位</button>
+      </div>
+      <div class="row">
+        <label data-i="time">Preferred time / 取件時間<input id="time" type="datetime-local" /></label>
+        <label data-i="tip">Tip (optional) / 小費
+          <input id="tip" type="number" min="0" step="10" />
+        </label>
+      </div>
+      <button id="postBtn" data-i="submit">Submit / 送出</button>
+      <p class="hint" data-i="demo">* Demo only. Data is saved to your browser (localStorage). / 僅示範用，資料存於瀏覽器。</p>
+    </section>
+
+    <section id="nearby" class="tab">
+      <div class="row">
+        <label>Your Lat<input id="meLat" type="number" step="0.000001" /></label>
+        <label>Your Lng<input id="meLng" type="number" step="0.000001" /></label>
+        <button id="useSampleLoc" type="button">Use School / 用學校座標</button>
+        <button id="refreshNearby" type="button">Refresh / 重新整理</button>
+        <button id="exportCSV" type="button">Export CSV</button>
+      </div>
+      <ul id="nearbyList"></ul>
+    </section>
+
+    <section id="map" class="tab hidden">
+      <div id="mapArea"></div>
+    </section>
+
+    <section id="my" class="tab hidden">
+      <ul id="myList"></ul>
+    </section>
+
+    <section id="impact" class="tab hidden">
+      <h2>Eco-Points / 積分</h2>
+      <p>Total points: <strong id="points">0</strong></p>
+      <p>Rules：1 kg = 10 pts；完成任務 +20 pts；小費為示意。</p>
+      <div id="activity"></div>
+    </section>
+  </main>
+
+  <footer>
+    <small>&copy; 2025 ReCycleLink — SDG 11 & 12 (Class Prototype)</small>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Check for Speech Recognition API
+    if ('webkitSpeechRecognition' in window) {
+      const recognition = new webkitSpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      // Start recognition when button is clicked
+      document.getElementById('voiceAddressBtn').addEventListener('click', function() {
+        recognition.start();
+      });
+
+      // Capture the spoken words
+      recognition.onresult = function(event) {
+        const speechToText = event.results[0][0].transcript;
+        document.getElementById('address').value = speechToText;
+      };
+
+      recognition.onerror = function(event) {
+        alert('Error occurred in recognition: ' + event.error);
+      };
+    } else {
+      alert("Your browser does not support speech recognition.");
+    }
+  </script>
+</body>
+</html>
+
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f6f7f9;color:#222}header{padding:16px 20px;background:#fff;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:16px}h1{margin:0}header .tag{margin:4px 0 0;color:#555;flex:1}.lang-switch button{padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}main{padding:16px 20px;max-width:1000px;margin:0 auto}section{background:#fff;padding:16px;border:1px solid #e5e7eb;border-radius:10px;margin:12px 0}label{display:flex;flex-direction:column;font-size:14px;margin-right:12px}input,select,button{padding:10px;border:1px solid #d1d5db;border-radius:8px}button{cursor:pointer}button.active{background:#111;color:#fff}nav{display:flex;gap:8px;padding:10px 20px;border-bottom:1px solid #e5e7eb;background:#fafafa;position:sticky;top:0}nav.hidden{display:none}.row{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}.tab.hidden{display:none}ul{list-style:none;padding:0;margin:0}li.card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:8px 0;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px}.meta{font-size:12px;color:#555}.hint{color:#777;font-size:12px}#mapArea{height:520px;border-radius:10px}footer{padding:20px;color:#666;text-align:center}
+// LocalStorage prototype + Leaflet map + i18n with Speech Recognition
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+const i18n = {
+  en: {
+    slogan: "Your Recycling, Their Purpose.",
+    loginTitle: "Login / Choose Role",
+    role: "Role",
+    resident: "Resident",
+    retiree: "Retiree",
+    name: "Name",
+    enter: "Enter",
+    post: "Post Pickup",
+    nearby: "Nearby Tasks",
+    map: "Map",
+    my: "My Tasks",
+    impact: "Impact",
+    postTitle: "Post a Pickup",
+    type: "Type",
+    weight: "Weight (kg)",
+    address: "Address",
+    geoloc: "Use my GPS",
+    time: "Preferred time",
+    tip: "Tip (optional)",
+    submit: "Submit",
+    demo: "* Demo only. Data is saved to your browser (localStorage)."
+  },
+  zh: {
+    slogan: "你的回收，他們的價值。",
+    loginTitle: "登入 / 角色選擇",
+    role: "身份",
+    resident: "住戶",
+    retiree: "長者收運者",
+    name: "名稱",
+    enter: "進入",
+    post: "登記回收",
+    nearby: "附近任務",
+    map: "地圖",
+    my: "我的任務",
+    impact: "積分影響",
+    postTitle: "登記回收",
+    type: "類別",
+    weight: "重量(kg)",
+    address: "地址",
+    geoloc: "用我的定位",
+    time: "取件時間",
+    tip: "小費(選填)",
+    submit: "送出",
+    demo: "* 僅示範用，資料存於瀏覽器。"
+  }
+};
+let lang = localStorage.getItem('rcl_lang') || 'en';
+
+const state = {
+  user: null,
+  tasks: [],
+  myTasks: [],
+  points: 0,
+  log: []
+};
+
+let map, markersLayer;
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadFromStorage();
+  bindLang();
+  applyLang();
+  bindAuth();
+  bindTabs();
+  bindPost();
+  bindNearby();
+  initMap();
+  render();
+});
+
+function bindLang() {
+  $('#langEN').onclick = () => { lang = 'en'; localStorage.setItem('rcl_lang', 'en'); applyLang(); };
+  $('#langZH').onclick = () => { lang = 'zh'; localStorage.setItem('rcl_lang', 'zh'); applyLang(); };
+}
+
+function applyLang() {
+  const pack = i18n[lang];
+  Object.keys(pack).forEach(k => {
+    const el = document.querySelector(`[data-i="${k}"]`);
+    if (el) el.textContent = pack[k];
+  });
+}
+
+function loadFromStorage() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('rcl_v2') || '{}');
+    Object.assign(state, saved);
+  } catch (e) { }
+  if (!state.tasks || state.tasks.length === 0) {
+    fetch('data/sample_data.json').then(r => r.json()).then(d => {
+      state.tasks = d;
+      save();
+      renderNearby();
+      renderMap();
+    });
+  }
+}
+
+function save() {
+  localStorage.setItem('rcl_v2', JSON.stringify(state));
+}
+
+function bindAuth() {
+  $('#loginBtn').addEventListener('click', () => {
+    const role = $('#role').value;
+    const name = $('#name').value.trim() || 'Guest';
+    state.user = { role, name };
+    $('#tabs').classList.remove('hidden');
+    $('#auth').classList.add('hidden');
+    save();
+    render();
+  });
+}
+
+function bindTabs() {
+  $$('#tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('#tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const id = btn.dataset.tab;
+      $$('.tab').forEach(t => t.classList.add('hidden'));
+      $('#'+id).classList.remove('hidden');
+      if (id === 'nearby') renderNearby();
+      if (id === 'map') renderMap();
+      if (id === 'my') renderMy();
+      if (id === 'impact') renderImpact();
+    });
+  });
+}
+
+function bindPost() {
+  $('#geoBtn').addEventListener('click', () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(pos => {
+        $('#lat').value = pos.coords.latitude.toFixed(6);
+        $('#lng').value = pos.coords.longitude.toFixed(6);
+      }, () => alert('GPS unavailable'));
+    } else alert('No geolocation API');
+  });
+  $('#postBtn').addEventListener('click', () => {
+    if (!state.user || state.user.role !== 'resident') {
+      alert(lang === 'zh' ? '住戶才能登記任務。' : 'Only residents can post.');
+      return;
+    }
+    const t = {
+      id: 't_' + (Date.now()),
+      type: $('#type').value,
+      weight: parseFloat($('#weight').value || 0),
+      address: $('#address').value.trim(),
+      lat: parseFloat($('#lat').value || 0),
+      lng: parseFloat($('#lng').value || 0),
+      time: $('#time').value,
+      tip: parseFloat($('#tip').value || 0),
+      status: 'open',
+      postedBy: state.user.name
+    };
+    if (!t.address || !t.time) { alert(lang === 'zh' ? '請填地址與時間' : 'Please enter address and time'); return; }
+    state.tasks.push(t);
+    state.log.push(`Post ${t.type} ${t.weight}kg by ${state.user.name}`);
+    save();
+    alert(lang === 'zh' ? '已登記' : 'Posted!');
+    $('#weight').value = ''; $('#address').value = ''; $('#time').value = ''; $('#tip').value = '';
+    renderNearby(); renderMap();
+  });
+}
+
+function bindNearby() {
+  $('#useSampleLoc').addEventListener('click', () => {
+    $('#meLat').value = 22.626;
+    $('#meLng').value = 120.303;
+    renderNearby(); renderMap();
+  });
+  $('#refreshNearby').addEventListener('click', renderNearby);
+  $('#exportCSV').addEventListener('click', exportCSV);
+}
+
+function render() {
+  if (state.user) {
+    $('#tabs').classList.remove('hidden');
+    $('#auth').classList.add('hidden');
+  }
+  renderNearby();
+  renderMap();
+}
+
+function renderNearby() {
+  const list = $('#nearbyList');
+  list.innerHTML = '';
+  const meLat = parseFloat($('#meLat').value || 0);
+  const meLng = parseFloat($('#meLng').value || 0);
+  const items = state.tasks.filter(t => t.status === 'open');
+  items.sort((a, b) => dist(meLat, meLng, a.lat, a.lng) - dist(meLat, meLng, b.lat, b.lng));
+  for (const t of items) {
+    const li = document.createElement('li');
+    li.className = 'card';
+    const left = document.createElement('div');
+    left.innerHTML = `<strong>${t.type}</strong> · ${t.weight}kg · ${t.address}<div class="meta">time: ${t.time} · tip: ${t.tip || 0}</div>`;
+    const right = document.createElement('div');
+    const km = dist(meLat, meLng, t.lat, t.lng).toFixed(2);
+    const d = document.createElement('span');
+    d.className = 'meta';
+    d.textContent = `${isFinite(km) ? km : '?'} km`;
+    const btn = document.createElement('button');
+    btn.textContent = lang === 'zh' ? '接單' : 'Accept';
+    btn.onclick = () => acceptTask(t.id);
+    right.appendChild(d);
+    right.appendChild(document.createTextNode(' '));
+    right.appendChild(btn);
+    li.appendChild(left);
+    li.appendChild(right);
+    list.appendChild(li);
+  }
+}
+
+function acceptTask(id) {
+  if (!state.user) { alert('請先登入'); return; }
+  if (state.user.role !== 'retiree') { alert(lang === 'zh' ? '只有長者收運者可接單' : 'Only retirees can accept'); return; }
+  const t = state.tasks.find(x => x.id === id);
+  if (!t || t.status !== 'open') return;
+  t.status = 'accepted';
+  t.acceptedBy = state.user.name;
+  state.myTasks.push(t.id);
+  state.points += Math.round((t.weight * 10) + 20);
+  state.log.push(`Accept ${t.id} by ${state.user.name}`);
+  save();
+  renderNearby(); renderMy(); renderImpact(); renderMap();
+}
+
+function renderMy() {
+  const list = $('#myList');
+  list.innerHTML = '';
+  for (const id of state.myTasks) {
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) continue;
+    const li = document.createElement('li');
+    li.className = 'card';
+    li.innerHTML = `<div><strong>${t.type}</strong> · ${t.weight}kg · ${t.address}<div class="meta">time: ${t.time}</div></div>`;
+    const right = document.createElement('div');
+    const done = document.createElement('button');
+    done.textContent = lang === 'zh' ? '完成' : 'Complete';
+    done.onclick = () => completeTask(t.id);
+    right.appendChild(done);
+    li.appendChild(right);
+    list.appendChild(li);
+  }
+}
+
+function completeTask(id) {
+  const t = state.tasks.find(x => x.id === id);
+  if (!t || t.status !== 'accepted') return;
+  t.status = 'done';
+  state.log.push(`Complete ${t.id}`);
+  save();
+  renderMy(); renderImpact(); renderMap();
+  alert(lang === 'zh' ? '任務完成' : 'Great job!');
+}
+
+function renderImpact() {
+  $('#points').textContent = state.points;
+  const wrap = $('#activity');
+  wrap.innerHTML = '<h3>Activity Log</h3><ul>' + state.log.map(x => `<li class="meta">${x}</li>`).join('') + '</ul>';
+}
+
+// Haversine distance
+function dist(lat1, lon1, lat2, lon2) {
+  function toRad(v) { return v * Math.PI / 180 }
+  const R = 6371;
+  if (!(isFinite(lat1) && isFinite(lon1) && isFinite(lat2) && isFinite(lon2))) return Infinity;
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+// Map
+function initMap() {
+  map = L.map('mapArea').setView([22.626, 120.303], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+}
+
+function renderMap() {
+  if (!map) return;
+  markersLayer.clearLayers();
+  // user marker
+  const meLat = parseFloat($('#meLat').value || NaN);
+  const meLng = parseFloat($('#meLng').value || NaN);
+  if (isFinite(meLat) && isFinite(meLng)) {
+    L.marker([meLat, meLng]).addTo(markersLayer).bindPopup('You / 你在這');
+  }
+  // tasks
+  state.tasks.forEach(t => {
+    if (!isFinite(t.lat) || !isFinite(t.lng)) return;
+    const color = t.status === 'open' ? '#2a9d8f' : (t.status === 'accepted' ? '#e9c46a' : '#264653');
+    const m = L.circleMarker([t.lat, t.lng], { radius: 8, color: color }).addTo(markersLayer);
+    m.bindPopup(`<b>${t.type}</b> · ${t.weight}kg<br>${t.address}<br>time: ${t.time}<br>status: ${t.status}`);
+  });
+}
+
+function exportCSV() {
+  const headers = ["id", "type", "weight", "address", "lat", "lng", "time", "tip", "status", "postedBy", "acceptedBy"];
+  const rows = [headers.join(',')].concat(state.tasks.map(t => headers.map(h => (t[h] !== undefined ? t[h] : '')).join(',')));
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'recyclelink_tasks.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+# ReCycleLink — Map 版原型（前端）
+功能：
+- 登入身份（住戶/長者）
+- 登記回收（GPS 一鍵帶入座標）
+- 附近任務排序 + 接單/完成 + 積分
+- **地圖視圖（Leaflet + OpenStreetMap）**：顯示你的位置與任務點
+- **CSV 匯出**：把任務匯出成 CSV 給評審或統計
+- 中英文介面切換（右上角 EN / 中）
+
+使用：打開 `index.html` 即可。若要公開上網，推上 GitHub Pages / Netlify。
